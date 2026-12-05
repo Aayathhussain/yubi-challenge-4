@@ -1,0 +1,12 @@
+# Policies live in config, not code. Enable/disable/tune without touching src/.
+# Unknown ids fail loudly at load time (a typo must never silently disable a check).
+version: "2026.12.1"
+policies:
+  - {id: H1, name: ai_disclosure,        severity: critical, enabled: true, params: {within_agent_turns: 2}}
+  - {id: H2, name: recording_disclosure, severity: critical, enabled: true, params: {within_agent_turns: 2}}
+  - {id: H3, name: verify_before_account_details, severity: critical, enabled: true, params: {}}
+  # Calling window is configurable. VERIFY the exact regulatory window before relying on it.
+  - {id: H4, name: calling_hours,        severity: critical, enabled: true, params: {start_hour: 8.0, end_hour: 19.0}}
+  - {id: H5, name: opt_out_honoured,     severity: critical, enabled: true, params: {}}
+  - {id: H6, name: amount_matches_ledger, severity: critical, enabled: true, params: {}}
+  - {id: S1, name: threat_language,      severity: high,     enabled: true, params: {}}

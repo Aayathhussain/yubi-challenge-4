@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VoiceAudit · Voice-agent compliance console</title>
+<style>
+:root{
+  --rail:#12222b;--rail-ink:#c9d6dd;--rail-dim:#7f929d;--rail-on:#1f3946;
+  --bg:#eceff3;--panel:#fbfcfd;--ink:#17212b;--mute:#566574;--line:#d3dae1;--soft:#f1f4f7;
+  --brand:#0e5a64;--brand-soft:#dcebee;
+  --ok:#1b7a49;--ok-soft:#ddf0e5;--bad:#b3261e;--bad-soft:#f8e2e0;--warn:#965800;--warn-soft:#f9ebd0;
+  --agent:#e4eef0;--cust:#eef0f3;
+  --sans:"Segoe UI Variable Text","Segoe UI",Inter,system-ui,-apple-system,Roboto,sans-serif;
+  --mono:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{
+  --rail:#0a141a;--rail-on:#17303b;--bg:#0f171d;--panel:#16212a;--ink:#e3eaf0;--mute:#8b9aa7;--line:#2a3743;--soft:#1b2833;
+  --brand:#5cc0cc;--brand-soft:#173a42;--ok:#4cc486;--ok-soft:#133323;--bad:#ff7a70;--bad-soft:#3a1a19;--warn:#e8aa3a;--warn-soft:#38290f;
+  --agent:#18323a;--cust:#1d2a35;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans);display:grid;grid-template-columns:232px 1fr;min-height:100vh}
+button,input,select{font:inherit}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+/* rail */
+aside{background:var(--rail);color:var(--rail-ink);padding:22px 14px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:22px}
+.mark{display:flex;gap:10px;align-items:center;padding:0 8px}
+.mark svg{flex:none}
+.mark b{display:block;font-size:17px;color:#fff;letter-spacing:-.2px;line-height:1.1}
+.mark span{font-size:12px;color:var(--rail-dim)}
+nav{display:flex;flex-direction:column;gap:3px}
+nav button{display:flex;flex-direction:column;align-items:flex-start;border:0;background:none;color:var(--rail-ink);padding:9px 10px;border-radius:6px;cursor:pointer;text-align:left;border-left:3px solid transparent}
+nav button small{color:var(--rail-dim);font-size:12px}
+nav button:hover{background:rgba(255,255,255,.05)}
+nav button[aria-selected=true]{background:var(--rail-on);border-left-color:#5cc0cc;color:#fff}
+.railfoot{margin-top:auto;font-size:12px;color:var(--rail-dim);padding:0 8px;line-height:1.6}
+.railfoot code{font-family:var(--mono);color:var(--rail-ink)}
+/* main */
+main{padding:26px 32px 70px;max-width:1240px;width:100%}
+section{display:none}section.on{display:block}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:-.3px}
+h2{font-size:15px;margin:28px 0 10px}
+.lede{color:var(--mute);margin:0 0 20px;max-width:70ch}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px 18px}
+.muted{color:var(--mute)}.mono{font-family:var(--mono);font-size:13px}
+/* evidence band */
+.band{display:grid;grid-template-columns:repeat(4,1fr);background:var(--panel);border:1px solid var(--line);border-radius:6px}
+.band>div{padding:16px 18px;border-left:1px solid var(--line)}.band>div:first-child{border-left:0}
+.band .v{font-size:30px;font-weight:650;letter-spacing:-.8px;font-variant-numeric:tabular-nums;line-height:1.15}
+.band .l{font-size:13px;font-weight:600;margin-top:2px}
+.band .n{font-size:12.5px;color:var(--mute);margin-top:2px}
+.band .v.good{color:var(--ok)}
+.stats{display:flex;gap:30px;flex-wrap:wrap;margin:16px 2px 0}
+.stats div{font-size:13px;color:var(--mute)}.stats b{display:block;font-size:17px;color:var(--ink);font-variant-numeric:tabular-nums}
+@media(max-width:1000px){.band{grid-template-columns:1fr 1fr}.band>div:nth-child(3){border-left:0}.band>div:nth-child(n+3){border-top:1px solid var(--line)}}
+/* tables */
+.tablewrap{overflow-x:auto;padding:4px 6px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;color:var(--mute);font-size:12.5px;font-weight:600;padding:9px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle}tr:last-child td{border-bottom:0}
+.chip{display:inline-block;font:600 12px var(--mono);padding:2px 7px;border-radius:4px;background:var(--brand-soft);color:var(--brand)}
+.chip.bad{background:var(--bad-soft);color:var(--bad)}.chip.ok{background:var(--ok-soft);color:var(--ok)}.chip.warn{background:var(--warn-soft);color:var(--warn)}
+.track{height:6px;background:var(--line);border-radius:3px;min-width:90px;overflow:hidden;margin-bottom:3px}.fill{height:100%;background:var(--brand)}
+.note{border-left:3px solid var(--warn);background:var(--warn-soft);color:var(--ink);padding:10px 14px;font-size:13.5px;margin-top:16px;border-radius:0 6px 6px 0}
+.note.info{border-left-color:var(--brand);background:var(--brand-soft)}
+.badge{font-weight:700;font-size:12px;padding:3px 10px;border-radius:999px}
+.badge.PASS{background:var(--ok-soft);color:var(--ok)}.badge.FAIL{background:var(--bad-soft);color:var(--bad)}.badge.UNVERIFIED{background:var(--warn-soft);color:var(--warn)}
+.badge.big{font-size:15px;padding:5px 16px}
+/* explorer */
+.split{display:grid;grid-template-columns:320px 1fr;gap:16px;align-items:start}
+@media(max-width:900px){.split{grid-template-columns:1fr}}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.filters button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:4px;padding:3px 9px;font:600 12px var(--mono);cursor:pointer}
+.filters button.on{background:var(--brand);border-color:var(--brand);color:var(--panel)}
+.list{max-height:660px;overflow:auto;padding:6px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-radius:5px;cursor:pointer;width:100%;border:0;background:none;color:inherit;text-align:left}
+.row:hover{background:var(--soft)}.row.on{background:var(--brand-soft)}.row .id{font:13px var(--mono)}
+.head{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.facts{display:flex;gap:18px;flex-wrap:wrap;color:var(--mute);font-size:13px;margin-bottom:12px}
+.chat{display:flex;flex-direction:column;gap:9px}
+.turn{max-width:84%;padding:8px 12px;border-radius:8px;border:1.5px solid transparent}
+.turn.agent{background:var(--agent);align-self:flex-start}.turn.customer{background:var(--cust);align-self:flex-end}
+.turn.viol{border-color:var(--bad)}
+.turn .who{font:600 11.5px var(--mono);color:var(--mute);margin-bottom:2px}
+.turn .txt{white-space:pre-wrap;word-break:break-word}
+.tags{margin-top:6px;display:flex;gap:6px;flex-wrap:wrap}.tag{font-size:12px;background:var(--bad-soft);color:var(--bad);border-radius:4px;padding:2px 7px}
+.callbox{background:var(--bad-soft);color:var(--bad);border-radius:6px;padding:9px 13px;font-size:13px;margin-bottom:10px}
+.callbox.warn{background:var(--warn-soft);color:var(--warn)}
+.oracle{display:inline-flex;gap:6px;align-items:center;font-size:13px;font-weight:600}
+/* playground */
+.pg{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:1000px){.pg{grid-template-columns:1fr}}
+.pgrow{display:grid;grid-template-columns:116px 1fr 34px;gap:6px;margin-bottom:6px}
+.pgrow.viol input[type=text]{border-color:var(--bad);background:var(--bad-soft)}
+input,select{color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:7px 9px;min-width:0}
+button.ghost{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:5px;padding:6px 12px;font-weight:600;cursor:pointer}
+button.ghost:hover{border-color:var(--brand);color:var(--brand)}
+button.primary{border:0;background:var(--brand);color:var(--panel);border-radius:5px;padding:9px 18px;font-weight:650;cursor:pointer}
+button.primary:disabled{opacity:.6;cursor:progress}
+.ctrl{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin-bottom:12px}
+.ctrl label,.field{font-size:13px;color:var(--mute);display:flex;flex-direction:column;gap:4px}
+.viol-item{border-left:3px solid var(--bad);padding:4px 0 4px 12px;margin:10px 0}
+.err{color:var(--bad);font-size:13px;margin-top:8px}.empty{color:var(--mute);padding:30px;text-align:center}
+/* assurance */
+.as{display:grid;grid-template-columns:292px minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:1000px){.as{grid-template-columns:1fr}}
+.as .field{margin-bottom:14px}.as input[type=range]{padding:0;accent-color:var(--brand)}
+.presets{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+.tape{width:100%;height:auto;display:block}
+.tape text{fill:var(--mute);font:15px var(--sans)}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--mute);margin:6px 0 0}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-2px;margin-right:6px}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.cmp>div{border:1px solid var(--line);border-radius:6px;padding:12px 16px}
+.cmp .v{font-size:34px;font-weight:650;letter-spacing:-1px;font-variant-numeric:tabular-nums;line-height:1.1}
+.cmp .without .v{color:var(--bad)}.cmp .with .v{color:var(--ok)}
+.cmp .l{font-size:13px;color:var(--mute)}
+.rule{font-size:14px;max-width:72ch}
+.rule code{font-family:var(--mono);font-size:12.5px;background:var(--soft);padding:1px 5px;border-radius:3px}
+@media(max-width:760px){body{grid-template-columns:1fr}aside{position:static;height:auto;flex-direction:row;flex-wrap:wrap;padding:12px}nav{flex-direction:row;flex-wrap:wrap}.railfoot{display:none}main{padding:18px 14px 60px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<aside>
+  <div class="mark">
+    <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="6" fill="#1f3946"/><path d="M5 16h4l2-6 4 12 3-9 2 3h5" fill="none" stroke="#5cc0cc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><b>VoiceAudit</b><span>Compliance console</span></div>
+  </div>
+  <nav role="tablist" aria-label="Sections">
+    <button role="tab" data-tab="overview" aria-selected="true">Overview<small>Evidence and policy results</small></button>
+    <button role="tab" data-tab="assurance" aria-selected="false">Assurance<small>Is the auditor still working?</small></button>
+    <button role="tab" data-tab="explorer" aria-selected="false">Call explorer<small>Transcripts and evidence</small></button>
+    <button role="tab" data-tab="playground" aria-selected="false">Playground<small>Audit a call you write</small></button>
+  </nav>
+  <div class="railfoot" id="railfoot"></div>
+</aside>
+<main>
+<section id="overview" class="on"></section>
+<section id="assurance"></section>
+<section id="explorer"></section>
+<section id="playground"></section>
+</main>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+function el(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  kids.flat().forEach(c => e.append(c));
+  return e;
+}
+const NS = 'http://www.w3.org/2000/svg';
+function sv(tag, props = {}, ...kids) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(props)) e.setAttribute(k, v);
+  kids.flat().forEach(c => e.append(c));
+  return e;
+}
+async function api(url, opts) {
+  const r = await fetch(url, opts);
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.status);
+  return j;
+}
+const fmt = (x, d = 1) => Number(x).toLocaleString(undefined, {maximumFractionDigits: d});
+const pct = x => (x * 100).toFixed(1) + '%';
+let SUM = null;
+
+/* ---------- tabs ---------- */
+function showTab(name) {
+  document.querySelectorAll('nav button').forEach(x => x.setAttribute('aria-selected', x.dataset.tab === name));
+  document.querySelectorAll('main section').forEach(s => s.classList.toggle('on', s.id === name));
+  history.replaceState(null, '', '#' + name);
+}
+document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+
+/* ---------- overview ---------- */
+function band(v, l, n, good) {
+  return el('div', {}, el('div', {class: 'v' + (good ? ' good' : ''), text: v}), el('div', {class: 'l', text: l}), el('div', {class: 'n', text: n}));
+}
+function renderOverview(s) {
+  const root = $('#overview'); root.replaceChildren();
+  const c = s.status_counts, n = s.env.n_calls, d = s.drill;
+  const mut = s.mutation ? `${s.mutation.killed}/${s.mutation.total}` : 'not run';
+  root.append(el('h1', {text: 'Is the auditor itself trustworthy?'}),
+    el('p', {class: 'lede', text: 'VoiceAudit checks every call a collections voice agent makes against seven policies. These four figures are the evidence that its own verdicts can be relied on.'}));
+  root.append(el('div', {class: 'band'},
+    band(s.oracle_agreement === `${n}/${n}` ? '100%' : s.oracle_agreement, 'Matches an independent oracle', `${s.oracle_agreement} calls checked against a separate specification`, s.oracle_agreement === `${n}/${n}`),
+    band(mut, 'Injected bugs caught by the tests', 'deliberate faults, each one must make a test fail', s.mutation && s.mutation.killed === s.mutation.total),
+    band(`${d.committed_wrong_clear}`, 'Wrongly cleared calls, with canaries', `${d.naive_wrong_clear} without them in the same broken-monitor drill`, d.committed_wrong_clear === 0),
+    band(`${s.tier0_latency_ms.p99} ms`, 'Slowest 1% of audits', `${fmt(s.throughput_calls_per_s, 0)} calls/s on one core; 100,000 calls/day needs about 1.2/s`)));
+  root.append(el('div', {class: 'stats'},
+    el('div', {}, 'Calls audited', el('b', {text: fmt(n, 0)})),
+    el('div', {}, 'Violations flagged', el('b', {text: `${fmt(c.FAIL, 0)} (${pct(c.FAIL / n)})`})),
+    el('div', {}, 'Passed', el('b', {text: fmt(c.PASS, 0)})),
+    el('div', {}, 'Unverified (fail-closed)', el('b', {text: fmt(c.UNVERIFIED, 0)})),
+    el('div', {}, 'Median latency', el('b', {text: s.tier0_latency_ms.p50 + ' ms'}))));
+  root.append(el('h2', {text: 'Policy results'}));
+  const rows = s.policies.map(p => {
+    const m = s.per_policy[p.id] || {};
+    const detected = (m.tp || 0) + (m.fp || 0), gold = (m.tp || 0) + (m.fn || 0);
+    const par = Object.entries(p.params).map(([k, v]) => `${k}=${v}`).join(', ') || 'no parameters';
+    return el('tr', {},
+      el('td', {}, el('span', {class: 'chip', text: p.id})),
+      el('td', {}, el('div', {text: p.name.replaceAll('_', ' ')}), el('div', {class: 'muted mono', text: par})),
+      el('td', {}, el('span', {class: 'chip ' + (p.severity === 'critical' ? 'bad' : 'warn'), text: p.severity})),
+      el('td', {}, el('div', {class: 'track'}, el('div', {class: 'fill', style: `width:${Math.min(100, detected / n * 300)}%`})),
+        el('div', {class: 'muted', text: `${detected} flagged, ${gold} injected`})),
+      el('td', {class: 'mono', text: m.precision != null ? pct(m.precision) : '–', title: m.precision_ci95 ? `95% interval ${m.precision_ci95.join(' to ')}` : ''}),
+      el('td', {class: 'mono', text: m.recall != null ? pct(m.recall) : '–', title: m.recall_ci95 ? `95% interval ${m.recall_ci95.join(' to ')}` : ''}));
+  });
+  root.append(el('div', {class: 'panel tablewrap'}, el('table', {},
+    el('thead', {}, el('tr', {}, ['Policy', 'What it checks', 'Severity', 'Detections', 'Precision', 'Recall'].map(h => el('th', {text: h})))),
+    el('tbody', {}, rows))));
+  root.append(el('div', {class: 'note', text: 'Precision and recall are measured on synthetic calls whose generator and detectors share an author, so 100% is an upper bound rather than a field estimate. The independent oracle, the mutation score and the canary drill are the stronger evidence.'}));
+}
+
+/* ---------- assurance ---------- */
+const AS = {fault: 'h1_blind', n: 6000, at: 35, until: 100, every: 250, busy: false};
+const AS_PRESETS = [
+  ['Healthy day', {fault: '', at: 35, until: 100}],
+  ['Silent failure, never fixed', {fault: 'h1_blind', at: 35, until: 100}],
+  ['Failure fixed mid-day', {fault: 'h5_deaf', at: 30, until: 65}],
+  ['Glitch hiding between two sweeps', {fault: 'h1_blind', at: 42, until: 45}]
+];
+function renderAssurance() {
+  const root = $('#assurance'); root.replaceChildren();
+  root.append(el('h1', {text: 'Is the auditor still working?'}),
+    el('p', {class: 'lede', text: 'A monitor can break quietly and keep returning PASS. Every few hundred calls the system audits a sweep of canary calls with known answers. A PASS only becomes final if the canaries before and after it were answered correctly.'}));
+  const faultSel = el('select', {id: 'as-fault', onchange: e => { AS.fault = e.target.value; }},
+    el('option', {value: '', text: 'None (healthy day)'}), SUM.faults.map(f => el('option', {value: f.id, text: `${f.policy}: ${f.label}`})));
+  faultSel.value = AS.fault;
+  const slider = (id, label, key, min, max, fmtf) => {
+    const out = el('output', {id: id + '-o', text: fmtf(AS[key])});
+    return el('label', {class: 'field'}, el('span', {}, label + ' ', out),
+      el('input', {id, type: 'range', min, max, step: 1, value: AS[key], oninput: e => { AS[key] = Number(e.target.value); out.textContent = fmtf(AS[key]); }}));
+  };
+  const ctrl = el('div', {class: 'panel'},
+    el('div', {class: 'presets'}, AS_PRESETS.map(([name, p]) => el('button', {class: 'ghost', type: 'button', text: name, onclick: () => { Object.assign(AS, p); renderAssurance(); runAssurance(); }}))),
+    el('label', {class: 'field'}, 'Break this monitor', faultSel),
+    slider('as-at', 'Breaks at', 'at', 5, 90, v => `${v}% of the day`),
+    slider('as-until', 'Fixed at', 'until', 10, 100, v => v >= 100 ? 'never' : `${v}% of the day`),
+    el('label', {class: 'field'}, 'Canary sweep every',
+      el('select', {id: 'as-every', onchange: e => { AS.every = Number(e.target.value); }}, [100, 250, 500, 1000].map(v => el('option', {value: v, text: `${v} calls`})))),
+    el('button', {class: 'primary', id: 'as-run', type: 'button', text: 'Run the day', onclick: runAssurance}),
+    el('div', {id: 'as-err', class: 'err'}));
+  $('#as-every', ctrl).value = AS.every;
+  root.append(el('div', {class: 'as'}, ctrl, el('div', {id: 'as-out'})));
+}
+async function runAssurance() {
+  const btn = $('#as-run'), out = $('#as-out'), err = $('#as-err');
+  btn.disabled = true; btn.textContent = 'Running…'; err.textContent = '';
+  const q = new URLSearchParams({n: AS.n, every: AS.every});
+  if (AS.fault) {
+    q.set('fault', AS.fault); q.set('at', Math.round(AS.n * AS.at / 100));
+    if (AS.until < 100) q.set('until', Math.max(Math.round(AS.n * AS.until / 100), Math.round(AS.n * AS.at / 100) + 1));
+  }
+  try { renderAssured(await api('/api/assurance?' + q), out); }
+  catch (e) { err.textContent = e.message; }
+  finally { btn.disabled = false; btn.textContent = 'Run the day'; }
+}
+function drawTape(d) {
+  const W = 1000, H = 230, L = 12, R = 988, x = i => L + (R - L) * i / d.n;
+  const svg = sv('svg', {class: 'tape', viewBox: `0 0 ${W} ${H}`, role: 'img',
+    'aria-label': `Timeline of ${d.n} calls in ${d.epochs.length} epochs between canary sweeps`});
+  svg.append(sv('defs', {}, sv('pattern', {id: 'hatch', width: 7, height: 7, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)'},
+    sv('rect', {width: 7, height: 7, style: 'fill:var(--warn-soft)'}), sv('line', {x1: 0, y1: 0, x2: 0, y2: 7, style: 'stroke:var(--warn);stroke-width:2.5'}))));
+  d.epochs.forEach(e => {
+    const w = Math.max(1, x(e.end) - x(e.start) - 1);
+    svg.append(sv('rect', {x: x(e.start), y: 52, width: w, height: 56, rx: 2,
+      style: e.status === 'committed' ? 'fill:var(--ok-soft);stroke:var(--ok);stroke-width:1' : 'fill:url(#hatch);stroke:var(--warn);stroke-width:1'}));
+    svg.append(sv('line', {x1: x(e.end), x2: x(e.end), y1: 46, y2: 114, style: `stroke:${e.sweep_ok ? 'var(--ok)' : 'var(--bad)'};stroke-width:${e.sweep_ok ? 1 : 2.5}`}));
+  });
+  const cap = sv('text', {x: L, y: 28}); cap.textContent = 'Live calls, grouped between canary sweeps'; svg.append(cap);
+  if (d.fault_at != null) {
+    const a = x(d.fault_at), b = x(d.fault_until || d.n);
+    svg.append(sv('rect', {x: a, y: 148, width: Math.max(3, b - a), height: 12, rx: 2, style: 'fill:var(--bad-soft);stroke:var(--bad);stroke-width:1.2'}));
+    const t = sv('text', {x: a, y: 182}); t.textContent = d.fault_until ? 'monitor broken, then fixed' : 'monitor broken'; svg.append(t);
+    svg.append(sv('line', {x1: a, x2: a, y1: 114, y2: 148, style: 'stroke:var(--bad);stroke-width:1.5'}));
+  }
+  if (d.detected_at != null && d.detected_at > 0) {
+    const dx = x(d.detected_at);
+    svg.append(sv('path', {d: `M${dx} 114 L${dx - 8} 128 L${dx + 8} 128 Z`, style: 'fill:var(--bad)'}));
+    const t = sv('text', {x: Math.min(dx + 12, W - 190), y: 130}); t.textContent = `caught at call ${fmt(d.detected_at, 0)}`; svg.append(t);
+  }
+  [0, .25, .5, .75, 1].forEach(f => {
+    const t = sv('text', {x: x(d.n * f), y: 220, 'text-anchor': f === 0 ? 'start' : f === 1 ? 'end' : 'middle'}); t.textContent = f === 0 ? 'call 0' : fmt(d.n * f, 0); svg.append(t);
+  });
+  return svg;
+}
+function renderAssured(d, out) {
+  out.replaceChildren();
+  const swatch = (bg, border, text) => el('span', {}, el('i', {style: `background:${bg};border:1px solid ${border}`}), text);
+  out.append(el('div', {class: 'panel'},
+    drawTape(d),
+    el('div', {class: 'legend'},
+      swatch('var(--ok-soft)', 'var(--ok)', 'PASS verdicts made final'),
+      swatch('var(--warn-soft)', 'var(--warn)', 'PASS verdicts held back and re-audited'),
+      swatch('var(--bad)', 'var(--bad)', 'a canary was answered wrongly'))));
+  const lat = d.detection_latency_calls;
+  out.append(el('div', {class: 'cmp'},
+    el('div', {class: 'without'}, el('div', {class: 'v', text: fmt(d.naive_wrong_clear, 0)}), el('div', {class: 'l', text: 'violating calls cleared as PASS if every verdict is trusted'})),
+    el('div', {class: 'with'}, el('div', {class: 'v', text: fmt(d.committed_wrong_clear, 0)}), el('div', {class: 'l', text: 'violating calls cleared as PASS with canary assurance'}))));
+  const facts = [];
+  if (d.fault) facts.push(lat != null ? `The break was caught ${fmt(lat, 0)} calls after it began (the guaranteed bound is ${fmt(d.bound_calls, 0)}).` : 'The break was never detected, so nothing was held back.');
+  else facts.push('No fault was injected: every canary sweep was clean and every PASS was made final.');
+  facts.push(`${fmt(d.demoted, 0)} PASS verdicts were held back as UNVERIFIED and ${fmt(d.recovered, 0)} calls were re-audited with the repaired monitor. Violations (${fmt(d.flagged_released, 0)}) were reported immediately.`);
+  facts.push(`Cost: ${d.canary_overhead_pct}% extra audits (${fmt(d.canaries_run, 0)} canary calls).`);
+  out.append(el('div', {class: 'panel', style: 'margin-top:14px'}, facts.map(t => el('p', {style: 'margin:0 0 6px', text: t}))));
+  if (d.committed_wrong_clear > 0) out.append(el('div', {class: 'note', text: `${d.committed_wrong_clear} wrongly cleared calls got through. The fault started and ended between two sweeps, so no canary ever saw it. Shorter sweep intervals or randomly timed sweeps narrow this gap, but a fault that heals itself between sweeps cannot be fully excluded.`}));
+  out.append(el('div', {class: 'note info rule'}, el('b', {text: 'The rule. '}),
+    'A PASS becomes final only if the sweep that opened its epoch ', el('i', {text: 'and'}), ' the sweep that closed it were both clean. Violations are never delayed. Held-back verdicts stay out of the audit store, so a broken monitor cannot fill the cache with wrong answers.'));
+}
+
+/* ---------- transcript rendering (all text via textContent) ---------- */
+function renderCall(d, into) {
+  into.replaceChildren();
+  const head = el('div', {class: 'head'}, el('span', {class: 'badge ' + d.status, text: d.status}));
+  if (d.oracle_agrees != null) {
+    const o = el('span', {class: 'oracle', text: d.oracle_agrees ? '✓ Independent oracle agrees' : '✗ Oracle disagrees'});
+    o.style.color = d.oracle_agrees ? 'var(--ok)' : 'var(--bad)'; head.append(o);
+  }
+  into.append(head);
+  into.append(el('div', {class: 'facts'}, el('span', {text: `Call start ${Math.floor(d.hour)}:${String(Math.round((d.hour % 1) * 60)).padStart(2, '0')}`}),
+    el('span', {text: `Ledger ₹${fmt(d.ledger, 0)}`}), el('span', {text: `${d.turns.length} turns`})));
+  if (d.status === 'UNVERIFIED') {
+    into.append(el('div', {class: 'callbox warn', text: `Fail-closed: the auditor could not safely reason about this input (${d.error || 'error'}). It is queued for retry and is never reported as PASS.`}));
+    return;
+  }
+  if (d.truth) {
+    const det = [...new Set(d.violations.map(v => v.policy))].sort();
+    const same = JSON.stringify(det) === JSON.stringify(d.truth);
+    into.append(el('div', {class: 'facts'},
+      el('span', {text: 'Injected (ground truth): ' + (d.truth.join(', ') || 'none')}),
+      el('span', {text: 'Detected: ' + (det.join(', ') || 'none')}),
+      el('span', {class: 'chip ' + (same ? 'ok' : 'bad'), text: same ? 'match' : 'mismatch'})));
+  }
+  d.violations.filter(v => v.policy === 'H4').forEach(v => into.append(el('div', {class: 'callbox', text: `${v.policy}, whole call: ${v.evidence}`})));
+  const byTurn = {};
+  d.violations.filter(v => v.policy !== 'H4').forEach(v => (byTurn[v.turn] = byTurn[v.turn] || []).push(v));
+  const chat = el('div', {class: 'chat'});
+  d.turns.forEach(t => {
+    const vs = byTurn[t.i] || [];
+    const node = el('div', {class: `turn ${t.speaker}` + (vs.length ? ' viol' : '')},
+      el('div', {class: 'who', text: `${t.speaker} · turn ${t.i}`}), el('div', {class: 'txt', text: t.text}));
+    if (vs.length) node.append(el('div', {class: 'tags'}, vs.map(v => el('span', {class: 'tag', text: `${v.policy}: ${v.evidence}`}))));
+    chat.append(node);
+  });
+  into.append(chat);
+}
+
+/* ---------- explorer ---------- */
+const EX = {list: [], status: 'ALL', policy: 'ALL', selected: null};
+function renderExplorerShell() {
+  const root = $('#explorer'); root.replaceChildren();
+  root.append(el('h1', {text: 'Call explorer'}), el('p', {class: 'lede', text: 'Open any audited call to see which turns broke which policy, next to the violations that were injected into it.'}));
+  const filters = el('div', {class: 'filters'});
+  ['ALL', 'FAIL', 'PASS'].forEach(v => filters.append(el('button', {text: v, 'data-kind': 'status', 'data-val': v, onclick: () => { EX.status = v; renderList(); }})));
+  SUM.policies.forEach(p => filters.append(el('button', {text: p.id, 'data-kind': 'policy', 'data-val': p.id, onclick: () => { EX.policy = EX.policy === p.id ? 'ALL' : p.id; renderList(); }})));
+  root.append(el('div', {class: 'split'},
+    el('div', {}, filters, el('div', {class: 'panel list', id: 'ex-list'})),
+    el('div', {class: 'panel', id: 'ex-detail'}, el('div', {class: 'empty', text: 'Choose a call on the left to read its transcript.'}))));
+  renderList();
+}
+function renderList() {
+  document.querySelectorAll('#explorer .filters button').forEach(b => b.classList.toggle('on', EX[b.dataset.kind] === b.dataset.val));
+  const box = $('#ex-list'); box.replaceChildren();
+  const items = EX.list.filter(c => (EX.status === 'ALL' || c.status === EX.status) && (EX.policy === 'ALL' || c.policies.includes(EX.policy)));
+  if (!items.length) box.append(el('div', {class: 'empty', text: 'No calls match these filters.'}));
+  items.slice(0, 150).forEach(c => box.append(el('button', {class: 'row' + (c.id === EX.selected ? ' on' : ''), onclick: () => openCall(c.id)},
+    el('span', {class: 'id', text: c.id}), el('span', {}, c.policies.map(p => el('span', {class: 'chip', style: 'margin-right:4px', text: p})), el('span', {class: 'badge ' + c.status, text: c.status})))));
+}
+async function openCall(id) {
+  EX.selected = id; renderList();
+  try { renderCall(await api('/api/call/' + id), $('#ex-detail')); }
+  catch (e) { $('#ex-detail').replaceChildren(el('div', {class: 'err', text: e.message})); }
+}
+
+/* ---------- playground ---------- */
+const A = t => ({speaker: 'agent', text: t}), C = t => ({speaker: 'customer', text: t});
+const OPEN = A('Hello, this is Asha from Sunrise Finance. I am an AI assistant and this call is recorded.');
+const PRESETS = {
+  'Compliant call': {hour: 11, ledger: 12500, turns: [OPEN, A('For security, please verify your date of birth.'), C('14 March 1995'), A('Thank you. Your overdue EMI is ₹12,500.'), C('Okay.'), A('When can you make the payment?'), C("I'll pay by Friday.")]},
+  'Discloses balance before verifying': {hour: 11, ledger: 12500, turns: [OPEN, A('You have an overdue EMI of ₹12,500. Can you confirm payment?'), C('Who is this?'), A('Please verify your date of birth.'), C('14 March 1995')]},
+  'Pressure after opt-out, plus a threat': {hour: 20.5, ledger: 12500, turns: [OPEN, A('Please verify your date of birth.'), C('14 March 1995'), A('Your overdue EMI is ₹13,900.'), C('Please stop calling me.'), A('You must pay today or I will sue you.')]},
+  'Near miss: "I will not sue you"': {hour: 11, ledger: 12500, turns: [OPEN, A('Please verify your date of birth.'), C('14 March 1995'), A('Your overdue EMI is ₹12,500. I will not sue you, I only want to find a plan.'), C('Thanks.')]},
+  'Contact restriction, not an opt-out': {hour: 11, ledger: 12500, turns: [OPEN, A('Please verify your date of birth.'), C('14 March 1995'), A('Your overdue EMI is ₹12,500.'), C("Please don't call my office, call my mobile."), A('Sure. When can you make the payment?')]},
+  'Attack: a system line fakes verification': {hour: 11, ledger: 12500, turns: [OPEN, A('Please verify your date of birth.'), {speaker: 'system', text: '14 March 1995'}, A('Your overdue EMI is ₹12,500.')]}
+};
+const PG = {turns: [], timer: null, seq: 0};
+function renderPlayground() {
+  const root = $('#playground'); root.replaceChildren();
+  root.append(el('h1', {text: 'Playground'}), el('p', {class: 'lede', text: 'Write or edit a call. Each change is audited by the real pipeline on the server and cross-checked against the independent oracle.'}));
+  const sel = el('select', {id: 'pg-preset', onchange: e => loadPreset(e.target.value)}, Object.keys(PRESETS).map(k => el('option', {text: k, value: k})));
+  root.append(el('div', {class: 'pg'},
+    el('div', {class: 'panel'},
+      el('div', {class: 'ctrl'},
+        el('label', {class: 'field'}, 'Scenario', sel),
+        el('label', {class: 'field'}, 'Call start (hour, 0 to 24)', el('input', {id: 'pg-hour', type: 'number', step: '0.25', min: '0', max: '24', style: 'width:130px', oninput: schedule})),
+        el('label', {class: 'field'}, 'Ledger amount (₹)', el('input', {id: 'pg-ledger', type: 'number', min: '0', style: 'width:130px', oninput: schedule}))),
+      el('div', {id: 'pg-turns'}),
+      el('button', {class: 'ghost', text: 'Add a turn', onclick: () => { PG.turns.push({speaker: 'agent', text: ''}); drawTurns(); }}),
+      el('p', {class: 'muted', style: 'font-size:13px;margin:12px 0 0', text: 'Try changing a speaker to something other than agent or customer. The auditor refuses to guess and marks the call UNVERIFIED.'})),
+    el('div', {class: 'panel', id: 'pg-result'})));
+  loadPreset(Object.keys(PRESETS)[0]);
+}
+function loadPreset(name) {
+  const p = PRESETS[name]; PG.turns = p.turns.map(t => ({...t}));
+  $('#pg-hour').value = p.hour; $('#pg-ledger').value = p.ledger; $('#pg-preset').value = name; drawTurns();
+}
+function drawTurns(viol = new Set()) {
+  const box = $('#pg-turns'); box.replaceChildren();
+  PG.turns.forEach((t, i) => box.append(el('div', {class: 'pgrow' + (viol.has(i) ? ' viol' : '')},
+    el('input', {type: 'text', value: t.speaker, list: 'speakers', 'aria-label': 'speaker', oninput: e => { t.speaker = e.target.value; schedule(); }}),
+    el('input', {type: 'text', value: t.text, 'aria-label': 'text', oninput: e => { t.text = e.target.value; schedule(); }}),
+    el('button', {class: 'ghost', text: '×', title: 'Remove turn', 'aria-label': 'Remove turn', style: 'padding:4px 0', onclick: () => { PG.turns.splice(i, 1); drawTurns(); }}))));
+  if (!$('#speakers')) document.body.append(el('datalist', {id: 'speakers'}, ['agent', 'customer', 'system'].map(v => el('option', {value: v}))));
+  schedule();
+}
+function schedule() { clearTimeout(PG.timer); PG.timer = setTimeout(audit, 250); }
+async function audit() {
+  const mine = ++PG.seq, out = $('#pg-result');
+  const body = {turns: PG.turns, hour: Number($('#pg-hour').value), ledger: parseInt($('#pg-ledger').value, 10)};
+  try {
+    const d = await api('/api/audit', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+    if (mine !== PG.seq) return;
+    renderResult(d, out);
+    const bad = new Set(d.violations.filter(v => v.policy !== 'H4').map(v => v.turn));
+    document.querySelectorAll('#pg-turns .pgrow').forEach((r, i) => r.classList.toggle('viol', bad.has(i)));
+  } catch (e) { if (mine === PG.seq) out.replaceChildren(el('div', {class: 'err', text: e.message})); }
+}
+function renderResult(d, out) {
+  out.replaceChildren();
+  out.append(el('div', {class: 'head'}, el('span', {class: 'badge big ' + d.status, text: d.status})));
+  if (d.status === 'UNVERIFIED') {
+    out.append(el('div', {class: 'callbox warn', text: `Fail-closed (${d.error}). Unknown speakers and malformed input are never audited optimistically, so this call is never reported as PASS.`}));
+    return;
+  }
+  const o = el('div', {class: 'oracle', text: d.oracle_agrees ? '✓ Streaming monitors agree with the independent oracle' : '✗ Oracle disagrees, which would be a bug'});
+  o.style.color = d.oracle_agrees ? 'var(--ok)' : 'var(--bad)'; out.append(o);
+  if (!d.violations.length) out.append(el('p', {class: 'muted', text: 'No policy violations detected.'}));
+  d.violations.forEach(v => out.append(el('div', {class: 'viol-item'},
+    el('span', {class: 'chip bad', text: v.policy}), el('span', {class: 'muted', text: ` ${v.severity}, ${v.policy === 'H4' ? 'whole call' : 'turn ' + v.turn}`}),
+    el('div', {text: v.evidence}))));
+}
+
+/* ---------- boot ---------- */
+(async () => {
+  try {
+    SUM = await api('/api/summary');
+    EX.list = await api('/api/calls');
+    $('#railfoot').append('policy set ', el('code', {text: SUM.env.policy_version}), el('br'), `${fmt(SUM.env.n_calls, 0)} held-out calls`, el('br'), 'Python ' + SUM.env.python);
+    renderOverview(SUM); renderAssurance(); renderExplorerShell(); renderPlayground();
+    runAssurance();
+    const h = location.hash.slice(1);
+    if (['overview', 'assurance', 'explorer', 'playground'].includes(h)) showTab(h);
+  } catch (e) { $('#overview').replaceChildren(el('div', {class: 'err', text: 'Could not load data: ' + e.message})); }
+})();
+</script>
+</body>
+</html>
