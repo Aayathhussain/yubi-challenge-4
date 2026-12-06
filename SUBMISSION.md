@@ -3,7 +3,7 @@
 **Candidate Name:** Aayath Hussain Parvez
 **Institution & Roll Identifier:** Vellore Institute of Technology Chennai | 23BCE5093
 **GitHub Repository Link:** https://github.com/Aayathhussain/yubi-challenge-4
-**Target Commit Hash:** [SHA]
+**Target Commit Hash:** 13da1dd65cae88ef90af05d9c2186183ec1e53b1
 
 ## 1. Problem Definition
 Collections voice agents make about 100k calls a day. Each must be audited against policy, and the auditor itself must be trustworthy: a missed violation, or an auditor that fails silently and keeps returning PASS, is worse than a slow audit. Scope: a loan-collections agent, six hard invariants, one soft policy.
