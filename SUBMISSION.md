@@ -1,7 +1,7 @@
 # Problem 4 – AI Voice Agent Safety & Invariant Verification
 
 **Candidate Name:** Aayath Hussain Parvez
-**Institution & Roll Identifier:** VIT Chennai | 23BCE5093
+**Institution & Roll Identifier:** Vellore Institute of Technology Chennai | 23BCE5093
 **GitHub Repository Link:** https://github.com/Aayathhussain/yubi-challenge-4
 **Target Commit Hash:** [SHA]
 
@@ -41,3 +41,7 @@ Environment: AMD64 Windows laptop, Python 3.11.8 (Docker image: 3.12.3), single 
 ## 7. Trade-Off Analysis & Scalability Limits
 Regex vocabulary buys speed and determinism but limits recall on novel phrasing. Assurance trades delayed clearance (up to one epoch) and 1.6–3.3% extra audits for bounded risk. At 10× volume CPU is not the limit; the bottlenecks would be ingestion, the in-memory store and any model tier. Remediation: partition by call-id behind a queue (Kafka/SQS) with stateless workers running their own sweeps; a durable store keyed by the same hash; randomly timed sweeps to close the between-sweeps gap; a distilled classifier for soft policies.
 
+## 8. AI Assistance Audit Log
+Tool: Claude (Anthropic), used for code and tests. I added code and functionalities, set the scope and reviewed and ran everything.
+
+Flaw found: the AI's H3 monitor treated any non-agent turn as the customer, so a `system` line could "verify" the caller. My differential oracle exposed it on its first run. Fix: reject unknown speakers in `normalise` (fail closed), add explicit speaker checks in the monitor, and add a regression test.
