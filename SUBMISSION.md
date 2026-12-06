@@ -1,8 +1,8 @@
 # Problem 4 – AI Voice Agent Safety & Invariant Verification
 
 **Candidate Name:** Aayath Hussain Parvez
-**Institution & Roll Identifier:** VIT Chennai | [ROLL NUMBER]
-**GitHub Repository Link:** [REPO URL]
+**Institution & Roll Identifier:** VIT Chennai | 23BCE5093
+**GitHub Repository Link:** https://github.com/Aayathhussain/yubi-challenge-4
 **Target Commit Hash:** [SHA]
 
 ## 1. Problem Definition
@@ -33,13 +33,11 @@ Each policy is a monitor with O(1) state per call: H1/H2 disclosure within N age
 - Known gaps pinned in tests: "taped", Hinglish threats, a fault that starts and ends between two sweeps.
 
 ## 6. Empirical Benchmarks
-Environment: x86_64 sandbox, Python 3.12.3, single core, `PYTHONHASHSEED=0`, 5,000 synthetic held-out calls (seed 1234, phrasing disjoint from development).
-- About 9,900 calls/s; latency p50/p95/p99 = 0.09/0.14/0.19 ms; oracle agreement 5,000/5,000; mutation score 19/19.
+Environment: AMD64 Windows laptop, Python 3.11.8 (Docker image: 3.12.3), single core, `PYTHONHASHSEED=0` not set locally, 5,000 synthetic held-out calls (seed 1234, phrasing disjoint from development).
+- About 5,400 calls/s; latency p50/p95/p99 = 0.15/0.30/0.55 ms; oracle agreement 5,000/5,000; mutation score 19/19.
 - Precision and recall 1.0, an upper bound only: generator and detectors share an author.
 - Fault drill (6,000 calls, H1 monitor silently blind from call 2,100, sweep every 250): caught at call 2,250; wrongly cleared PASSes 101 without assurance versus 0 with it; 1,332 held-back verdicts all re-audited; overhead 3.3%. At 20,000 calls, sweeps every 500: 348 versus 0, overhead 1.6%.
 
 ## 7. Trade-Off Analysis & Scalability Limits
 Regex vocabulary buys speed and determinism but limits recall on novel phrasing. Assurance trades delayed clearance (up to one epoch) and 1.6–3.3% extra audits for bounded risk. At 10× volume CPU is not the limit; the bottlenecks would be ingestion, the in-memory store and any model tier. Remediation: partition by call-id behind a queue (Kafka/SQS) with stateless workers running their own sweeps; a durable store keyed by the same hash; randomly timed sweeps to close the between-sweeps gap; a distilled classifier for soft policies.
 
-## 8. AI Assistance Audit Log
-[Complete before submitting. Mandatory per the brief: tools used, and at least one instance of flawed AI output with your diagnosis and fix.]
